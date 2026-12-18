@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#e7e5dd">
+<title>副业课程管理 · 水墨宣纸版</title>
+<link rel="stylesheet" href="assets/app.css?v=3.1.0">
+</head>
+<body>
+<div class="stage" id="stage" data-style="s1">
+  <aside class="picker">
+    <p class="picker-kicker">INK &amp; XUAN PAPER · LOCAL</p>
+    <h1>水墨宣纸 · 极简版</h1>
+    <p class="picker-desc">以中国传统水墨丹青与净白宣纸分区打造的纯本地课程与账目管理。一级界面极简留白、分区清晰，详细数据尽归二级抽屉。</p>
+
+    <div class="picker-sec">
+      <div class="picker-sec-title">水墨与宣纸主题</div>
+      <div class="picker-list" id="pickerList"></div>
+    </div>
+
+    <div class="picker-sec">
+      <div class="picker-sec-title">本地账本数据源</div>
+      <div class="picker-modes" id="modeList"></div>
+    </div>
+  </aside>
+
+  <div class="device">
+    <div class="device-screen">
+      <div class="notch" aria-hidden="true"></div>
+      <div class="statusbar">
+        <span class="sb-time" id="sbTime">16:20</span>
+        <span class="sb-icons" aria-hidden="true">
+          <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+          <svg width="16" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1.5 3.6a9.5 9.5 0 0 1 13 0"/><path d="M4 6.1a6 6 0 0 1 8 0"/><path d="M6.6 8.6a2.4 2.4 0 0 1 2.8 0"/></svg>
+          <svg width="24" height="11" viewBox="0 0 24 11" fill="none"><rect x="0.6" y="0.6" width="20" height="9.8" rx="2.6" stroke="currentColor" stroke-opacity=".5"/><rect x="2.2" y="2.2" width="14.5" height="6.6" rx="1.6" fill="currentColor"/><path d="M22.4 3.8v3.4a2 2 0 0 0 0-3.4Z" fill="currentColor" fill-opacity=".5"/></svg>
+        </span>
+      </div>
+
+      <main class="app" id="app"></main>
+
+      <!-- 翻页动画遮罩层 -->
+      <div class="page-turn-stage" id="pageTurnStage" aria-hidden="true"></div>
+
+      <!-- 学生拖拽归类底部托盘（在学 / 未学） -->
+      <div class="stu-drop-dock" id="stuDropDock" aria-hidden="true"></div>
+
+      <nav class="tabbar" id="tabbar"></nav>
+      <section class="agent-view" id="agentView" aria-label="Agent"></section>
+      <div class="sheet-layer" id="sheetLayer"></div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <div class="snack" id="snack" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+
+<button class="style-fab" id="styleFab" type="button">水墨 / 账本</button>
+<input type="file" id="importFileInput" accept=".json,application/json" hidden>
+
+<script src="assets/data.js?v=3.1.0"></script>
+<script src="assets/app.js?v=3.1.0"></script>
+<script src="assets/pinyin.js?v=3.1.0"></script>
+<script src="assets/agent.js?v=3.1.0"></script>
+</body>
+</html>

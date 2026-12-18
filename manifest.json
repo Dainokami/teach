@@ -1,0 +1,64 @@
+{
+  "repo": "Dainokami/teach",
+  "webCode": 31000,
+  "webVersion": "3.1.0",
+  "ref": "ota-31000",
+  "minNativeCode": 34,
+  "latestNativeCode": 34,
+  "latestNativeVersion": "3.1.0",
+  "apkUrl": "https://github.com/Dainokami/teach/releases/latest/download/teach-android.apk",
+  "updatedAt": "2026-12-18T07:19:32.272Z",
+  "notes": "支持 GitHub 自动热更新与多线路 CDN 加速",
+  "files": [
+    {
+      "path": "assets/agent.js",
+      "sha256": "87297b059c3f0a400c0139c26a550ef388891bf9b49d8f08ede1470aefe35c5f",
+      "size": 92851
+    },
+    {
+      "path": "assets/app.css",
+      "sha256": "83f3ecdbfe1daa868c88b24fa4b2304b1bd4b5402b44b2c8ead48d11fc847b53",
+      "size": 78677
+    },
+    {
+      "path": "assets/app.js",
+      "sha256": "d8d5d26c1347d4e67d8a3ab31a0ff9a6a42b89a2e042cf8a527305af2e20baf0",
+      "size": 205451
+    },
+    {
+      "path": "assets/data.js",
+      "sha256": "12ea216037affbe1987cded896acad2ccae76b69a38f06ec0cb53d1773258578",
+      "size": 100101
+    },
+    {
+      "path": "assets/img/manuscript-banner-crop.jpg",
+      "sha256": "8fe1c9e4216269418f023cae3dd578f08c94a0ec22c53f310f9796cfe7f2d9cb",
+      "size": 67812
+    },
+    {
+      "path": "assets/img/parchment-texture.jpg",
+      "sha256": "55237dda856db5ab2225cc0954c6ccefad72fb6dfae840993dcf3d1af85b0597",
+      "size": 834385
+    },
+    {
+      "path": "assets/img/wax-seal.png",
+      "sha256": "562a20c67ea58dc3e02b3d274f456f64f615f9964cf69dbb096c116defedbb8b",
+      "size": 65634
+    },
+    {
+      "path": "assets/pinyin.js",
+      "sha256": "b6765d26fa545de7f1454178ba1dc34273d37932402b2de27e5aea7b32c23c41",
+      "size": 71524
+    },
+    {
+      "path": "assets/xdf-crawler.js",
+      "sha256": "638f94ae5c7d40a2a94ba9425f542ba1f4fbda7700c85812ecf4b485a5359670",
+      "size": 19583
+    },
+    {
+      "path": "index.html",
+      "sha256": "401b7ad10a25e7848325e268d8ad033467be25603a68121a94ee52631975fc1a",
+      "size": 3210
+    }
+  ]
+}
