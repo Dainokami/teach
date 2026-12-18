@@ -1,24 +1,24 @@
 {
   "repo": "Dainokami/teach",
-  "webCode": 31001,
-  "webVersion": "3.1.1",
-  "ref": "ota-31001",
+  "webCode": 31002,
+  "webVersion": "3.1.2",
+  "ref": "ota-31002",
   "minNativeCode": 34,
   "latestNativeCode": 35,
   "latestNativeVersion": "3.1.1",
   "apkUrl": "https://github.com/Dainokami/teach/releases/latest/download/teach-android.apk",
-  "updatedAt": "2026-12-18T07:38:10.243Z",
-  "notes": "新东方默认同周期21-20日、Agent与详细界面左右滑切换、状态栏动态适配",
+  "updatedAt": "2026-12-18T08:42:45.924Z",
+  "notes": "Agent 新增新东方自动爬虫核对工具与结果卡片",
   "files": [
     {
       "path": "assets/agent.js",
-      "sha256": "3a8733200a6d1e605a2ed3764d93efba3637f4f41e11796d9056a0f8bdd7217e",
-      "size": 93226
+      "sha256": "793a225ecbfd023380b6b9dabe2d7e81e33876afd03eb58eae09864e457ab468",
+      "size": 98015
     },
     {
       "path": "assets/app.css",
-      "sha256": "83f3ecdbfe1daa868c88b24fa4b2304b1bd4b5402b44b2c8ead48d11fc847b53",
-      "size": 78677
+      "sha256": "bb93cfce9d65127a335bd97855d609ffa76656df9d169882c681bc0bc3227e70",
+      "size": 79698
     },
     {
       "path": "assets/app.js",
@@ -57,7 +57,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "5d062828b59e7cdd5c2cee588072dabbccce0dbb4adcbbc2afc9d364fe9f9580",
+      "sha256": "2ba01be7191a07a9cf95fbba81ce1e9a7325dbe20622ded4c871cda420014a27",
       "size": 3210
     }
   ]

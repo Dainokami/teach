@@ -269,6 +269,10 @@
     fnDef('yanlu_withdraw', '研鹿教育提现：自动核对上月入账并读取可提现余额与收款账户，在界面弹出「确认提现」卡片，用户点一下才真正提交。', {
       month: S_('核对的月份 YYYY-MM，默认上月')
     }),
+    fnDef('xdf_reconcile', '新东方课时核对：自动爬虫抓取新东方排课系统，对比每位学生的总小时数（默认同周期：上月21日–本月20日，多排不抵扣少排），并在界面展示核对结果卡片。', {
+      cycle_month: S_('周期截止月份 YYYY-MM（如 2026-12 代表 11.21–12.20），不填默认当前周期'),
+      local_mode: S_('本地对比口径：cycle=同周期21-20日(默认) prev_month=上月整月 cur_month=本月整月', { enum: ['cycle', 'prev_month', 'cur_month'] })
+    }),
     fnDef('open_view', '在界面上打开某个详细页面或弹窗给用户看。', {
       view: S_('lesson课程操作 student学生档案 agency_bill机构月账单 month_report月账册 schedule排课月历 yanlu_reconcile研鹿核对 xdf_reconcile新东方核对 settings设置', {
         enum: ['lesson', 'student', 'agency_bill', 'month_report', 'schedule', 'yanlu_reconcile', 'xdf_reconcile', 'settings']
@@ -286,7 +290,7 @@
     add_lesson: '排课', update_lesson: '修改课程', delete_lessons: '删除课程', mark_lessons: '批量标记',
     add_student: '新增学生', update_student: '修改学生', delete_student: '删除学生', add_recharge: '预付充值',
     set_remaining_hours: '校准课时', save_agency: '保存机构', build_statement: '生成对账单', yanlu_withdraw: '核对研鹿余额',
-    open_view: '打开页面'
+    xdf_reconcile: '抓取新东方排课', open_view: '打开页面'
   };
 
   /* ---------------------------------------------------------------------- */
@@ -791,6 +795,63 @@
       return Object.assign({ ok: true, withdrawable: true, note: '已在界面显示「确认提现」卡片，等待用户点击；回复一句话提示用户核对后点确认即可' }, base);
     },
 
+    async xdf_reconcile(a) {
+      const cycleMonth = /^\d{4}-\d{2}$/.test(a.cycle_month || '') ? a.cycle_month : DB.xdf.defaultCycleMonth(today());
+      const localMode = ['cycle', 'prev_month', 'cur_month'].includes(a.local_mode) ? a.local_mode : 'cycle';
+      let recon;
+      try {
+        recon = await DB.xdf.crawlAndReconcile(cycleMonth, false, localMode);
+      } catch (e) {
+        return {
+          ok: false,
+          error: '抓取新东方排课失败：' + (e.message || e),
+          hint: '如需手动过滑块验证，可调用 open_view(view=xdf_reconcile) 打开核对窗口'
+        };
+      }
+      if (recon.previewOnly) {
+        return {
+          ok: false,
+          error: '自动爬虫抓取新东方排课仅在安卓 App 内可用（当前为桌面浏览器预览）',
+          cycle: recon.range.label,
+          local_total_hours: recon.localTotalHours,
+          local_rows: recon.rows.map(r => ({ student: r.student, local_hours: r.localHours }))
+        };
+      }
+      const rows = recon.rows.map(r => ({
+        student: r.student,
+        remote: r.remoteHours,
+        local: r.localHours,
+        breakdown: r.remoteBreakdown || '',
+        status: r.isShort ? 'short' : (r.isExtra ? 'extra' : 'ok'),
+        shortfall: r.shortfall,
+        extra: r.extra
+      }));
+      addUi({
+        t: 'xdf_recon',
+        cycleMonth,
+        range: recon.range.label,
+        localLabel: recon.localLabel,
+        remoteTotal: recon.remoteTotalHours,
+        localTotal: recon.localTotalHours,
+        hasShortfall: recon.hasShortfall,
+        shortfallHours: recon.shortfallHours,
+        extraHours: recon.extraHours,
+        rows
+      });
+      return {
+        ok: true,
+        cycle: recon.range.label,
+        local_window: recon.localLabel,
+        remote_total_hours: recon.remoteTotalHours,
+        local_total_hours: recon.localTotalHours,
+        has_shortfall: recon.hasShortfall,
+        shortfall_hours: recon.shortfallHours,
+        extra_hours: recon.extraHours,
+        rows,
+        note: '已在界面展示新东方核对结果卡片（多排标绿且不抵扣少排），回复 1–2 句总结结论即可'
+      };
+    },
+
     open_view(a) {
       const v = a.view;
       try {
@@ -877,7 +938,7 @@
       '3. 时间换算：“下午3点”=15:00，“晚上7点半”=19:30，“上午10点”=10:00。没说上午下午时，1–7 点按下午理解。“下周三”等相对日期按上面的日期对照换算成 YYYY-MM-DD。回复里写清楚“12月23日 周三 15:00–16:30”这样的具体时间。',
       '4. 用户没说时长时不要传 duration_minutes（会沿用该学生上次的时长）。1 课时 = 1 小时。预付学生按小时扣课时，不计课酬。',
       '4b. 写入类工具自带名字模糊匹配和时间冲突检查，直接调用即可，不必先 search_students 或 check_time_slot，以减少步骤。',
-      '5. 研鹿提现调用 yanlu_withdraw，App 会显示确认卡片，用户点一下才真正提现。',
+      '5. 研鹿提现调用 yanlu_withdraw（App 会显示确认卡片，用户点一下才真正提现）；新东方课时核对调用 xdf_reconcile（自动抓取并在对话显示核对结果卡片，默认同周期 21–20 日）。',
       '6. 生成对账单或上课明细后，不要在回复里重复全文，App 已显示带复制按钮的卡片。',
       '7. 数据必须来自工具结果，不要编造。如果用户说“撤销”某条修改，告诉他点那张卡片右上角的 ✕ 即可。',
       '8. 回复用中文，简短直接，一般 1–3 句话。不要用表格和标题，需要列举时用简短的短横线列表。',
@@ -1175,7 +1236,7 @@
         <div class="ag-remind-btns">
           ${x.key === 'yanlu'
             ? `<button type="button" data-ag-recon="yanlu">核对</button><button type="button" class="dark" data-ag-send="研鹿提现">提现</button>`
-            : `<button type="button" class="dark" data-ag-recon="xdf">开始核对</button>`}
+            : `<button type="button" data-ag-recon="xdf">详情</button><button type="button" class="dark" data-ag-send="帮我核对新东方这个周期的课时">核对</button>`}
         </div>
       </div>`).join('');
 
@@ -1248,6 +1309,32 @@
         <div class="ag-stmt-head"><b>${esc(it.title)}</b><button type="button" data-ag-copy="${idx}">复制</button></div>
         <pre>${esc(it.text)}</pre>
       </div>`;
+    if (it.t === 'xdf_recon') {
+      const verdict = !it.rows.length
+        ? '无排课记录'
+        : (it.hasShortfall ? `少排 ${it.shortfallHours}h` : (it.extraHours > 0 ? `✓ 无少排（多 +${it.extraHours}h）` : '✓ 课时一致'));
+      const vCls = !it.rows.length ? '' : (it.hasShortfall ? 'bad' : 'ok');
+      return `
+        <div class="ag-wd">
+          <div class="ag-card-head" style="margin-bottom:2px">
+            <b>新东方 · ${esc(it.range)}</b>
+            <button type="button" data-ag-xdf-detail="${esc(it.cycleMonth || '')}">详情 ›</button>
+          </div>
+          <div class="ag-kv">
+            <span>新东方 <b>${it.remoteTotal}h</b> · ${esc(it.localLabel)} <b>${it.localTotal}h</b></span>
+            <span class="${vCls}"><b>${verdict}</b></span>
+          </div>
+          ${it.rows.length ? `<div class="ag-xdf-list">${it.rows.map(r => {
+            const cls = r.status === 'short' ? 'short' : (r.status === 'extra' ? 'extra' : '');
+            const tag = r.status === 'short' ? `少 ${r.shortfall}h` : (r.status === 'extra' ? `多 +${r.extra}h` : '一致');
+            return `
+              <div class="ag-xdf-row ${cls}">
+                <div class="ag-xdf-main"><b>${esc(r.student)}</b><small>${esc(r.breakdown || '新东方：0h')}</small></div>
+                <div class="ag-xdf-side"><b>${r.remote}h / ${r.local}h</b><span>${tag}</span></div>
+              </div>`;
+          }).join('')}</div>` : '<div class="ag-empty">该周期暂无新东方排课</div>'}
+        </div>`;
+    }
     if (it.t === 'withdraw') {
       const live = withdrawCtx.has(it.id);
       let foot = '';
@@ -1279,6 +1366,7 @@
     { label: '本周课表', send: '这周还有哪些课？' },
     { label: '本月收入', send: '这个月收入情况怎么样？' },
     { label: '谁还没给钱', send: '现在还有哪些课没收到钱？' },
+    { label: '新东方核对', send: '帮我核对新东方这个周期的课时' },
     { label: '研鹿提现', send: '研鹿提现' }
   ];
 
@@ -1741,6 +1829,12 @@
 
     const lessonBtn = t.closest('[data-ag-lesson]');
     if (lessonBtn) { APP.sheetLessonActions(Number(lessonBtn.dataset.agLesson)); return; }
+
+    const xdfDet = t.closest('[data-ag-xdf-detail]');
+    if (xdfDet) {
+      APP.sheetXdfReconcile(xdfDet.dataset.agXdfDetail || '', false);
+      return;
+    }
 
     const recon = t.closest('[data-ag-recon]');
     if (recon) {
