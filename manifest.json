@@ -1,19 +1,19 @@
 {
   "repo": "Dainokami/teach",
-  "webCode": 31000,
-  "webVersion": "3.1.0",
-  "ref": "ota-31000",
+  "webCode": 31001,
+  "webVersion": "3.1.1",
+  "ref": "ota-31001",
   "minNativeCode": 34,
-  "latestNativeCode": 34,
-  "latestNativeVersion": "3.1.0",
+  "latestNativeCode": 35,
+  "latestNativeVersion": "3.1.1",
   "apkUrl": "https://github.com/Dainokami/teach/releases/latest/download/teach-android.apk",
-  "updatedAt": "2026-12-18T07:19:32.272Z",
-  "notes": "支持 GitHub 自动热更新与多线路 CDN 加速",
+  "updatedAt": "2026-12-18T07:38:10.243Z",
+  "notes": "新东方默认同周期21-20日、Agent与详细界面左右滑切换、状态栏动态适配",
   "files": [
     {
       "path": "assets/agent.js",
-      "sha256": "87297b059c3f0a400c0139c26a550ef388891bf9b49d8f08ede1470aefe35c5f",
-      "size": 92851
+      "sha256": "3a8733200a6d1e605a2ed3764d93efba3637f4f41e11796d9056a0f8bdd7217e",
+      "size": 93226
     },
     {
       "path": "assets/app.css",
@@ -22,13 +22,13 @@
     },
     {
       "path": "assets/app.js",
-      "sha256": "d8d5d26c1347d4e67d8a3ab31a0ff9a6a42b89a2e042cf8a527305af2e20baf0",
-      "size": 205451
+      "sha256": "af927ab72c921b2828fef5c75e27e277b3a2602003f7aa6ae07ef67b57b6a7bd",
+      "size": 206044
     },
     {
       "path": "assets/data.js",
-      "sha256": "12ea216037affbe1987cded896acad2ccae76b69a38f06ec0cb53d1773258578",
-      "size": 100101
+      "sha256": "3340db51397c4c727d0e2fa0871886c2e543303bbed68602a163a75b84c6e7e1",
+      "size": 100086
     },
     {
       "path": "assets/img/manuscript-banner-crop.jpg",
@@ -57,7 +57,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "401b7ad10a25e7848325e268d8ad033467be25603a68121a94ee52631975fc1a",
+      "sha256": "5d062828b59e7cdd5c2cee588072dabbccce0dbb4adcbbc2afc9d364fe9f9580",
       "size": 3210
     }
   ]

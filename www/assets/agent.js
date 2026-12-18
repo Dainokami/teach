@@ -1581,6 +1581,7 @@
     ST.mode = mode === 'detail' ? 'detail' : 'agent';
     root.classList.toggle('hidden', ST.mode !== 'agent');
     if (screenEl) screenEl.classList.toggle('agent-mode', ST.mode === 'agent');
+    if (typeof APP.syncSystemBar === 'function') APP.syncSystemBar(ST.mode === 'agent');
     if (ST.mode === 'agent') {
       if (!curSession()) renderHome();
     } else {
@@ -1830,10 +1831,10 @@
     }
   });
 
-  /* 从左往右滑唤起会话侧栏，从右往左滑收起 */
+  /* Agent 界面手势：左→右打开会话侧栏；右→左收起侧栏，或直接切到详细界面第一页（名册） */
   let SW = null;
   root.addEventListener('touchstart', e => {
-    if (ST.settingsOpen) { SW = null; return; }
+    if (ST.settingsOpen || (typeof APP.isSheetOpen === 'function' && APP.isSheetOpen())) { SW = null; return; }
     const tc = e.touches[0];
     if (!tc || e.touches.length > 1) { SW = null; return; }
     if (e.target.closest('.ag-chips, textarea, .ag-stmt pre')) { SW = null; return; }
@@ -1843,11 +1844,22 @@
     if (!SW) return;
     const tc = e.changedTouches[0];
     const dx = tc.clientX - SW.x, dy = tc.clientY - SW.y;
-    const fast = Date.now() - SW.t < 700;
+    const fast = Date.now() - SW.t < 800;
     SW = null;
-    if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.7 || !fast) return;
-    if (dx > 0 && !ST.drawer) { ST.drawer = true; renderDrawer(); }
-    else if (dx < 0 && ST.drawer) { ST.drawer = false; renderDrawer(); }
+    if (Math.abs(dx) < 48 || Math.abs(dy) > Math.abs(dx) * 0.75 || !fast) return;
+    if (dx > 0 && !ST.drawer) {
+      ST.drawer = true;
+      renderDrawer();
+    } else if (dx < 0) {
+      if (ST.drawer) {
+        ST.drawer = false;
+        renderDrawer();
+      } else {
+        APP.S.tab = 'students';
+        APP.playSound('page');
+        setMode('detail');
+      }
+    }
   }, { passive: true });
 
   document.addEventListener('visibilitychange', () => {

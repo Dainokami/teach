@@ -2149,7 +2149,7 @@ window.DB = (function () {
       };
     },
 
-    getLocalWindow(range, localMode = 'prev_month') {
+    getLocalWindow(range, localMode = 'cycle') {
       if (localMode === 'cycle') {
         return { start: range.startDate, end: range.endDate, label: `同周期 ${range.label}` };
       }
@@ -2185,7 +2185,7 @@ window.DB = (function () {
       return [...stuMap.values()];
     },
 
-    reconcilePayload(crawlRes, range, localMode = 'prev_month') {
+    reconcilePayload(crawlRes, range, localMode = 'cycle') {
       const localWin = this.getLocalWindow(range, localMode);
       const localList = this.getLocalSummary(localWin.start, localWin.end);
       const xdfRosterNames = api.students
@@ -2327,7 +2327,7 @@ window.DB = (function () {
       };
     },
 
-    async crawlAndReconcile(cycleMonth, showWindowNow = false, localMode = 'prev_month') {
+    async crawlAndReconcile(cycleMonth, showWindowNow = false, localMode = 'cycle') {
       const range = this.getCycleRange(cycleMonth);
       if (!window.AndroidTeach || typeof window.AndroidTeach.startXdfCrawl !== 'function') {
         return {

@@ -1429,11 +1429,32 @@
     return 4;
   }
 
+  function syncSystemBar(isAgent = false) {
+    const color = isAgent
+      ? '#ffffff'
+      : (S.style === 's2' ? '#1a1e22' : (S.style === 's3' ? '#f4f8f5' : '#f7f6f1'));
+    const darkIcons = isAgent ? true : S.style !== 's2';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', color);
+    if (window.AndroidTeach && typeof window.AndroidTeach.setSystemBarColor === 'function') {
+      try { window.AndroidTeach.setSystemBarColor(color, darkIcons); } catch (e) {}
+    }
+  }
+
   function stepViewSequence(delta) {
     const cur = currentViewIndex();
     const next = cur + delta;
-    if (next < 0 || next >= VIEW_SEQ.length) {
-      toast(delta > 0 ? '已是最后一页（设置）' : '已是第一页（名册）');
+    if (next < 0) {
+      if (window.TeachAgent && typeof window.TeachAgent.setMode === 'function') {
+        playSound('page');
+        window.TeachAgent.setMode('agent');
+        return;
+      }
+      toast('已是第一页（名册）');
+      return;
+    }
+    if (next >= VIEW_SEQ.length) {
+      toast('已是最后一页（设置）');
       return;
     }
     const target = VIEW_SEQ[next];
@@ -1491,6 +1512,7 @@
     S.style = id;
     stage.dataset.style = id;
     localStorage.setItem('teach_codex_style_v2', id);
+    syncSystemBar(false);
     triggerPageTurn('next');
     renderPicker();
     if (S.tab === 'settings') render();
@@ -1661,7 +1683,7 @@
   const XDF_UI = {
     open: false,
     cycleMonth: '',
-    localMode: 'prev_month',
+    localMode: 'cycle',
     loading: false,
     statusText: '',
     recon: null,
@@ -1971,7 +1993,7 @@
   function renderXdfSheetView() {
     if (!isSheetOpen || !XDF_UI.open) return;
     const range = DB.xdf.getCycleRange(XDF_UI.cycleMonth);
-    const lMode = XDF_UI.localMode || 'prev_month';
+    const lMode = XDF_UI.localMode || 'cycle';
     const rc = XDF_UI.recon?.crawlRaw
       ? DB.xdf.reconcilePayload(XDF_UI.recon.crawlRaw, range, lMode)
       : DB.xdf.reconcilePayload({ lessons: [], domDays: [] }, range, lMode);
@@ -1984,8 +2006,8 @@
 
     const modeTabs = `
       <div class="seg" style="width:100%;display:grid;grid-template-columns:1fr 1fr 1fr;margin-bottom:9px">
-        <button type="button" class="seg-btn ${lMode === 'prev_month' ? 'on' : ''}" data-xdf-lmode="prev_month">本地${prevMNum}月汇总</button>
         <button type="button" class="seg-btn ${lMode === 'cycle' ? 'on' : ''}" data-xdf-lmode="cycle">同周期21-20日</button>
+        <button type="button" class="seg-btn ${lMode === 'prev_month' ? 'on' : ''}" data-xdf-lmode="prev_month">本地${prevMNum}月汇总</button>
         <button type="button" class="seg-btn ${lMode === 'cur_month' ? 'on' : ''}" data-xdf-lmode="cur_month">本地${curMNum}月汇总</button>
       </div>`;
 
@@ -2104,7 +2126,7 @@
     XDF_UI.statusText = '正在连接新东方排课系统…';
     renderXdfSheetView();
     try {
-      const res = await DB.xdf.crawlAndReconcile(XDF_UI.cycleMonth, showWin, XDF_UI.localMode || 'prev_month');
+      const res = await DB.xdf.crawlAndReconcile(XDF_UI.cycleMonth, showWin, XDF_UI.localMode || 'cycle');
       XDF_UI.recon = res;
       if (!res.previewOnly) {
         playSound('stamp');
@@ -2120,12 +2142,11 @@
 
   function sheetXdfReconcile(preferredCycleMonth = '', autoStart = false, fromReportMonth = '') {
     if (fromReportMonth) {
-      // 在账册查看某月(如10月)新东方时，对应的新东方排课统计周期为次月20号截止(10.21–11.20)对比本地10月汇总
-      XDF_UI.cycleMonth = DB.shiftMonthKey(fromReportMonth, 1);
-      XDF_UI.localMode = 'prev_month';
+      XDF_UI.cycleMonth = fromReportMonth;
+      XDF_UI.localMode = 'cycle';
     } else {
       XDF_UI.cycleMonth = preferredCycleMonth || DB.xdf.defaultCycleMonth(DB.today.date);
-      XDF_UI.localMode = 'prev_month';
+      XDF_UI.localMode = 'cycle';
     }
     XDF_UI.loading = false;
     XDF_UI.error = '';
@@ -4738,7 +4759,8 @@
         S.tab = tab;
         render();
       }
-    }
+    },
+    syncSystemBar
   };
 
   /* 初始化 + 登录态静默续期 + 每月 2 号(研鹿) / 20 号(新东方) 自动核账触发 */
