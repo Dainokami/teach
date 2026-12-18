@@ -1441,13 +1441,29 @@ ul,ol{margin:0;padding:0;list-style:none}
 .ag-bubble{
   max-width:82%;padding:9px 14px;border-radius:20px 20px 6px 20px;
   background:var(--ag-soft-2);font-size:15px;line-height:1.5;word-break:break-word;
+  user-select:text;-webkit-user-select:text;
 }
-.ag-ai{max-width:100%;font-size:15px;line-height:1.65;color:var(--ag-ink);word-break:break-word;padding:0 2px}
+.ag-ai-wrap{max-width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.ag-ai{
+  max-width:100%;font-size:15px;line-height:1.65;color:var(--ag-ink);word-break:break-word;padding:0 2px;
+  user-select:text;-webkit-user-select:text;
+}
 .ag-ai code{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--ag-soft);padding:1px 5px;border-radius:5px}
+.ag-ai-bar{display:flex;align-items:center;gap:6px;padding-top:1px}
+.ag-ai-act{
+  height:26px;padding:0 8px 0 6px;border-radius:8px;
+  display:inline-flex;align-items:center;gap:4px;
+  font-size:11.5px;font-weight:500;color:var(--ag-ink-3);
+  user-select:none;-webkit-user-select:none;
+  transition:background .14s,color .14s;
+}
+.ag-ai-act:active{background:var(--ag-soft);color:var(--ag-ink)}
+.ag-ai-act.copied{color:var(--ag-ok)}
 .ag-err{
   display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
   padding:10px 12px;border-radius:14px;background:#fff1f0;color:var(--ag-bad);font-size:13px;
 }
+.ag-err span{user-select:text;-webkit-user-select:text}
 .ag-err button{flex:0 0 auto;height:28px;padding:0 12px;border-radius:999px;background:#fff;color:var(--ag-bad);border:1px solid #f3c7c3;font-weight:600;font-size:12px}
 
 .ag-typing{display:flex;align-items:center;gap:4px;font-size:12.5px;color:var(--ag-ink-3);padding:4px 2px}
@@ -1467,7 +1483,7 @@ ul,ol{margin:0;padding:0;list-style:none}
   flex:0 0 auto;width:20px;height:20px;border-radius:50%;margin-top:1px;
   display:grid;place-items:center;background:var(--ag-ok);color:#fff;font-size:11px;font-weight:700;
 }
-.ag-op-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ag-op-main{display:flex;flex-direction:column;gap:2px;min-width:0;user-select:text;-webkit-user-select:text}
 .ag-op-main b{font-size:13.5px;font-weight:600}
 .ag-op-main small{font-size:12px;color:var(--ag-ink-2);line-height:1.45;word-break:break-word}
 .ag-op-x{
@@ -1484,6 +1500,7 @@ ul,ol{margin:0;padding:0;list-style:none}
 .ag-stmt pre{
   margin:0;padding:10px 12px;max-height:280px;overflow:auto;white-space:pre-wrap;
   font-family:-apple-system,"PingFang SC",sans-serif;font-size:12.5px;line-height:1.65;color:var(--ag-ink);
+  user-select:text;-webkit-user-select:text;
 }
 
 .ag-wd{display:grid;gap:6px;padding:14px;border-radius:16px;background:var(--ag-soft);border:1px solid var(--ag-line)}

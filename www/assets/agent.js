@@ -1290,9 +1290,20 @@
     return h.replace(/\n/g, '<br>');
   }
 
+  const ICON_COPY_SM = '<svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  const ICON_CHECK_SM = '<svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+
   function itemHTML(it, idx) {
     if (it.t === 'user') return `<div class="ag-msg user"><div class="ag-bubble">${esc(it.text).replace(/\n/g, '<br>')}</div></div>`;
-    if (it.t === 'ai') return `<div class="ag-msg ai"><div class="ag-ai">${md(it.text)}</div></div>`;
+    if (it.t === 'ai') return `
+      <div class="ag-msg ai">
+        <div class="ag-ai-wrap">
+          <div class="ag-ai">${md(it.text)}</div>
+          <div class="ag-ai-bar">
+            <button type="button" class="ag-ai-act" data-ag-copy-msg="${idx}" aria-label="复制回复">${ICON_COPY_SM}<span>复制</span></button>
+          </div>
+        </div>
+      </div>`;
     if (it.t === 'err') return `
       <div class="ag-msg ai"><div class="ag-err">
         <span>出错了：${esc(it.text)}</span>
@@ -1440,7 +1451,7 @@
         <div class="ag-ota-row">
           <div class="ag-api-main">
             <div class="ag-api-top">
-              <b>当前版本 v${esc(info.webVersion || '3.1.3')}</b>
+              <b>当前版本 v${esc(info.webVersion || '3.1.4')}</b>
               ${info.isOtaActive ? '<em class="ag-tag">热更新</em>' : ''}
             </div>
             <small>${sub}</small>
@@ -1902,6 +1913,23 @@
       return;
     }
 
+    const cpMsg = t.closest('[data-ag-copy-msg]');
+    if (cpMsg) {
+      const sess = curSession();
+      const it = sess && sess.ui[Number(cpMsg.dataset.agCopyMsg)];
+      if (it && it.text != null) {
+        APP.copyText(it.text);
+        cpMsg.classList.add('copied');
+        cpMsg.innerHTML = `${ICON_CHECK_SM}<span>已复制</span>`;
+        clearTimeout(cpMsg._t);
+        cpMsg._t = setTimeout(() => {
+          cpMsg.classList.remove('copied');
+          cpMsg.innerHTML = `${ICON_COPY_SM}<span>复制</span>`;
+        }, 1600);
+      }
+      return;
+    }
+
     if (t.closest('[data-ag-retry]')) {
       const sess = curSession();
       if (sess) {
@@ -1946,8 +1974,14 @@
 
   /* Agent 界面手势：左→右打开会话侧栏；右→左收起侧栏，或直接切到详细界面第一页（名册） */
   let SW = null;
+  function hasTextSelection() {
+    try {
+      const sel = window.getSelection && window.getSelection();
+      return Boolean(sel && !sel.isCollapsed && sel.toString().length > 0);
+    } catch (e) { return false; }
+  }
   root.addEventListener('touchstart', e => {
-    if (ST.settingsOpen || (typeof APP.isSheetOpen === 'function' && APP.isSheetOpen())) { SW = null; return; }
+    if (ST.settingsOpen || (typeof APP.isSheetOpen === 'function' && APP.isSheetOpen()) || hasTextSelection()) { SW = null; return; }
     const tc = e.touches[0];
     if (!tc || e.touches.length > 1) { SW = null; return; }
     if (e.target.closest('.ag-chips, textarea, .ag-stmt pre')) { SW = null; return; }
@@ -1955,6 +1989,7 @@
   }, { passive: true });
   root.addEventListener('touchend', e => {
     if (!SW) return;
+    if (hasTextSelection()) { SW = null; return; }
     const tc = e.changedTouches[0];
     const dx = tc.clientX - SW.x, dy = tc.clientY - SW.y;
     const fast = Date.now() - SW.t < 800;
