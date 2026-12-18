@@ -1119,6 +1119,9 @@
   function send(text) {
     const val = String(text || '').trim();
     if (!val || ST.busy) return;
+    if (ST.settingsOpen) closeSettings();
+    if (root.scrollTop) root.scrollTop = 0;
+    if (screenEl && screenEl.scrollTop) screenEl.scrollTop = 0;
     let sess = curSession();
     if (sess && Date.now() - ST.lastActiveAt > IDLE_MS) sess = null;
     if (!sess) {
@@ -1437,7 +1440,7 @@
         <div class="ag-ota-row">
           <div class="ag-api-main">
             <div class="ag-api-top">
-              <b>当前版本 v${esc(info.webVersion || '3.1.0')}</b>
+              <b>当前版本 v${esc(info.webVersion || '3.1.3')}</b>
               ${info.isOtaActive ? '<em class="ag-tag">热更新</em>' : ''}
             </div>
             <small>${sub}</small>
@@ -1521,13 +1524,21 @@
       ${otaRowHTML()}`;
   }
 
+  let settingsClearTimer = null;
+
   function renderSettings() {
     const layer = $('#agSettingsLayer', root);
     if (!layer) return;
     layer.classList.toggle('open', ST.settingsOpen);
     const panel = $('#agSettingsPanel', root);
     if (!panel) return;
-    if (!ST.settingsOpen) return;
+    clearTimeout(settingsClearTimer);
+    if (!ST.settingsOpen) {
+      settingsClearTimer = setTimeout(() => {
+        if (!ST.settingsOpen && panel) panel.innerHTML = '';
+      }, 260);
+      return;
+    }
     panel.innerHTML = settingsHTML();
     const form = $('#agApiForm', panel);
     if (form) {
@@ -1605,6 +1616,14 @@
       </div>`;
     const inp = $('#agInput', root);
     inp.addEventListener('input', () => { autoGrow(inp); syncSendBtn(); });
+    inp.addEventListener('focus', () => {
+      if (root.scrollTop) root.scrollTop = 0;
+      if (screenEl && screenEl.scrollTop) screenEl.scrollTop = 0;
+      const body = $('#agBody', root);
+      if (body && curSession()) {
+        setTimeout(() => { body.scrollTop = body.scrollHeight; }, 120);
+      }
+    });
     inp.addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
         e.preventDefault();

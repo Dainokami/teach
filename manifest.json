@@ -1,29 +1,29 @@
 {
   "repo": "Dainokami/teach",
-  "webCode": 31002,
-  "webVersion": "3.1.2",
-  "ref": "ota-31002",
+  "webCode": 31003,
+  "webVersion": "3.1.3",
+  "ref": "ota-31003",
   "minNativeCode": 34,
   "latestNativeCode": 35,
   "latestNativeVersion": "3.1.1",
   "apkUrl": "https://github.com/Dainokami/teach/releases/latest/download/teach-android.apk",
-  "updatedAt": "2026-12-18T08:42:45.924Z",
-  "notes": "Agent 新增新东方自动爬虫核对工具与结果卡片",
+  "updatedAt": "2026-12-18T08:57:20.833Z",
+  "notes": "修复发送消息时 Agent 设置弹窗卡在底部的显示异常",
   "files": [
     {
       "path": "assets/agent.js",
-      "sha256": "793a225ecbfd023380b6b9dabe2d7e81e33876afd03eb58eae09864e457ab468",
-      "size": 98015
+      "sha256": "547e505b50394008bb96353ef0647db4a8c4aebd255a8386b865411614ab72fb",
+      "size": 98688
     },
     {
       "path": "assets/app.css",
-      "sha256": "bb93cfce9d65127a335bd97855d609ffa76656df9d169882c681bc0bc3227e70",
-      "size": 79698
+      "sha256": "8dee504325918d0cd0c62f25b7f0c4e6ea9b47094a7f1f37079361740d3e2dee",
+      "size": 80321
     },
     {
       "path": "assets/app.js",
-      "sha256": "af927ab72c921b2828fef5c75e27e277b3a2602003f7aa6ae07ef67b57b6a7bd",
-      "size": 206044
+      "sha256": "90124b2e20f17d3dde16738474f6f3bfa618bb5e5fa6c4524883ed959338dc41",
+      "size": 206085
     },
     {
       "path": "assets/data.js",
@@ -57,7 +57,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "2ba01be7191a07a9cf95fbba81ce1e9a7325dbe20622ded4c871cda420014a27",
+      "sha256": "9d9cd2aa61f2cdc96f18842fc41a440f2c6e4b0c22531f878044981fd3f47814",
       "size": 3210
     }
   ]

@@ -4653,7 +4653,7 @@
     vv.addEventListener('scroll', sync);
   }
   document.addEventListener('focusin', e => {
-    if (e.target.matches('input, select, textarea')) {
+    if (e.target.matches('input, select, textarea') && e.target.closest('.sheet, .ag-modal')) {
       setTimeout(() => e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 240);
     }
   });
