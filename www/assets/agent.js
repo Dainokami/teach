@@ -1145,11 +1145,41 @@
   /* ---------------------------------------------------------------------- */
   /* 首页卡片                                                               */
   /* ---------------------------------------------------------------------- */
+  function lessonStartMs(l) {
+    const [y, m, d] = String(l.date || '').split('-').map(Number);
+    const [hh, mm] = String(l.t || '0:0').split(':').map(Number);
+    return new Date(y || 2000, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0, 0).getTime();
+  }
+  function lessonGapMin(prev, next) {
+    const prevEnd = lessonStartMs(prev) + (Number(prev.dur) || 0) * 60000;
+    return Math.round((lessonStartMs(next) - prevEnd) / 60000);
+  }
+  function fmtGapDur(absMin) {
+    const m = Math.max(0, Math.round(absMin));
+    const days = Math.floor(m / 1440);
+    const hrs = Math.floor((m % 1440) / 60);
+    const mins = m % 60;
+    if (days > 0) {
+      if (hrs > 0 && mins > 0) return `${days}天${hrs}小时${mins}分`;
+      if (hrs > 0) return `${days}天${hrs}小时`;
+      if (mins > 0) return `${days}天${mins}分`;
+      return `${days}天`;
+    }
+    if (hrs > 0) return mins > 0 ? `${hrs}小时${mins}分` : `${hrs}小时`;
+    return `${mins}分钟`;
+  }
+  function gapBarHTML(prev, next) {
+    const gap = lessonGapMin(prev, next);
+    if (gap < 0) return `<div class="ag-up-gap bad">时间冲突 · 重叠 ${fmtGapDur(-gap)}</div>`;
+    if (gap === 0) return `<div class="ag-up-gap warn">无缝衔接 · 相隔 0 分钟</div>`;
+    return `<div class="ag-up-gap ok">相隔 ${fmtGapDur(gap)}</div>`;
+  }
+
   function upcomingLessons(n) {
     const t = today(), hm = nowHM();
     return allLessons()
       .filter(l => l.date > t || (l.date === t && addEndTime(l.t, l.dur) > hm))
-      .sort((a, b) => `${a.date} ${a.t}`.localeCompare(`${b.date} ${b.t}`))
+      .sort((a, b) => lessonStartMs(a) - lessonStartMs(b) || (Number(a.dur) || 0) - (Number(b.dur) || 0))
       .slice(0, n);
   }
 
@@ -1207,7 +1237,8 @@
     const wk = weekStats();
     const rem = reconReminder();
 
-    const upHTML = up.length ? up.map(l => `
+    const upHTML = up.length ? up.map((l, idx) => `
+      ${idx > 0 ? gapBarHTML(up[idx - 1], l) : ''}
       <button type="button" class="ag-up" data-ag-lesson="${l.id}">
         <span class="ag-up-when"><b>${l.t}</b><small>${dayWord(l.date)}</small></span>
         <span class="ag-up-main"><b>${esc(l.name)}</b><small>${esc(l.subject)} · ${l.isPrepaid ? '预付' : esc(l.agency)}</small></span>
@@ -1294,7 +1325,15 @@
   const ICON_CHECK_SM = '<svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
 
   function itemHTML(it, idx) {
-    if (it.t === 'user') return `<div class="ag-msg user"><div class="ag-bubble">${esc(it.text).replace(/\n/g, '<br>')}</div></div>`;
+    if (it.t === 'user') return `
+      <div class="ag-msg user">
+        <div class="ag-user-wrap">
+          <div class="ag-bubble">${esc(it.text).replace(/\n/g, '<br>')}</div>
+          <div class="ag-msg-bar user">
+            <button type="button" class="ag-ai-act" data-ag-copy-msg="${idx}" aria-label="复制消息">${ICON_COPY_SM}<span>复制</span></button>
+          </div>
+        </div>
+      </div>`;
     if (it.t === 'ai') return `
       <div class="ag-msg ai">
         <div class="ag-ai-wrap">
@@ -1451,7 +1490,7 @@
         <div class="ag-ota-row">
           <div class="ag-api-main">
             <div class="ag-api-top">
-              <b>当前版本 v${esc(info.webVersion || '3.1.4')}</b>
+              <b>当前版本 v${esc(info.webVersion || '3.1.5')}</b>
               ${info.isOtaActive ? '<em class="ag-tag">热更新</em>' : ''}
             </div>
             <small>${sub}</small>

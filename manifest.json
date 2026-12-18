@@ -1,24 +1,24 @@
 {
   "repo": "Dainokami/teach",
-  "webCode": 31004,
-  "webVersion": "3.1.4",
-  "ref": "ota-31004",
+  "webCode": 31005,
+  "webVersion": "3.1.5",
+  "ref": "ota-31005",
   "minNativeCode": 34,
   "latestNativeCode": 35,
   "latestNativeVersion": "3.1.1",
   "apkUrl": "https://github.com/Dainokami/teach/releases/latest/download/teach-android.apk",
-  "updatedAt": "2026-12-18T09:00:45.840Z",
-  "notes": "修复发送消息时设置弹窗卡在底部 + 支持选中对话文本与 Agent 回复一键复制",
+  "updatedAt": "2026-12-18T09:11:40.742Z",
+  "notes": "用户消息新增一键复制按钮；修复更新说明单行截断不换行；首页接下来的课新增课间相隔时间色条（绿/黄/红）",
   "files": [
     {
       "path": "assets/agent.js",
-      "sha256": "ce5f4c63611e360c8e7e534f4013af4362b31e249e447d26e93e6ea6e7f3b83b",
-      "size": 100336
+      "sha256": "391cc0ff592d1a7c906d6377b8069e6e1f2c44a1134ead86132c95284cc6d6f7",
+      "size": 102018
     },
     {
       "path": "assets/app.css",
-      "sha256": "facbee75dc41e816848e5c3cab573332d25d95cdce23280ca64bd32e6ebc4827",
-      "size": 81085
+      "sha256": "c766a82e09d9018e13869ee4b1682f8d9761a4069c090289087b3ab4edee98ea",
+      "size": 82046
     },
     {
       "path": "assets/app.js",
@@ -57,7 +57,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "fb4bc2e327cb2184793d471b428207c0ab1f2e714409f1d0a35bf6d34717fc21",
+      "sha256": "8ba2ffc4b1105f6104aeccb76326a20d8c16dbb7ea4801e93e53d6088286de6a",
       "size": 3210
     }
   ]
