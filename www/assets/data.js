@@ -105,8 +105,140 @@ window.DB = (function () {
     deepseekEndpoint: 'https://api.deepseek.com',
     deepseekModel: 'deepseek-v4-flash',
     agentApis: null,
-    activeAgentApiId: 'default'
+    activeAgentApiId: 'default',
+    agentMemories: [],
+    agentSkills: null
   };
+
+  const MAX_AGENT_MEMORIES = 60;
+  const BUILTIN_AGENT_SKILLS = [
+    {
+      id: 'sk_find_slot',
+      name: '找空档排课',
+      description: '用户想找空闲时间、问什么时候能排课、或让推荐合适上课时段时使用',
+      steps: [
+        '1. 先核对「长期记忆」中的作息习惯与忌讳时段（例如几点前不排课、每周固定有事时段、课间休息要求）。',
+        '2. 调 list_lessons 拉取目标日期范围（未指定则默认今天起未来 7 天）的全部排课；若提到具体学生，顺手调 get_student 了解其常规时长与机构。',
+        '3. 逐日分析空闲段，避开已有课程重叠（间隔 < 0）和作息忌讳，尽量保留课间缓冲；若只能无缝衔接（间隔 0 分钟）须明确标出。',
+        '4. 推荐 3 个最合理的具体时段（写明日期、星期、起止时间、以及前后课间隔情况），最后询问用户确认排哪一个即可直接写入课表。'
+      ].join('\n')
+    },
+    {
+      id: 'sk_month_close',
+      name: '月末/月初结账',
+      description: '用户要做月末结账、月初对账盘点、汇总未收欠款或联动核对研鹿/新东方时使用',
+      steps: [
+        '1. 确定结账月份：月初 1–10 号默认盘点上月，中下旬默认盘点本月，用户指定月份则按指定月份。',
+        '2. 调用 get_month_report(month) 与 list_unpaid(month) 获取该月总应收、已收、待收与按机构/个人分组的欠款明细。',
+        '3. 判断机构核对：若当前在每月 1–5 号或用户提到研鹿，调用 yanlu_withdraw 核对研鹿上月入账与可提现余额（仅弹窗由用户确认）；若当前在每月 18–23 号或用户提到新东方，调用 xdf_reconcile 跑同周期（上月21日–本月20日）核对。',
+        '4. 按三段输出结账清单：① 收支总览 ② 待收与逾期清单（按机构/学生分项） ③ 研鹿/新东方核对结论及下一步建议（如生成对账单或写催款文案）。'
+      ].join('\n')
+    },
+    {
+      id: 'sk_followup_copy',
+      name: '续费/催款微信文案',
+      description: '用户要给家长、学生或机构老师写续费提醒、上课明细、催款或对账微信消息时使用',
+      steps: [
+        '1. 识别对象并调取真实数据：',
+        '   - 预付课时学生：调 get_prepaid_status(name) 获取预付总课时、已上课时、剩余课时与上课记录（需要规范明细卡片时可顺手调 build_statement(type="prepaid")）。',
+        '   - 未收/逾期学费：调 list_unpaid 查清对应学生或机构的未收节数、日期与总金额；若要发机构对账单，优先调 build_statement(type="agency")。',
+        '2. 严格遵守「长期记忆」中用户的语气、称呼、标点习惯；若无特别约定，则采用礼貌简洁、客观清晰、不生硬的口吻。',
+        '3. 直接输出一段开箱即可发微信的纯正文文案（不夹杂多余客套或前后缀解释），方便用户点消息下方的「复制」按钮一键发送。'
+      ].join('\n')
+    },
+    {
+      id: 'sk_weekly_review',
+      name: '每周复盘',
+      description: '用户要做本周/上周总结、每周复盘、或检查有没有漏勾「已上」课程时使用',
+      steps: [
+        '1. 根据当前日期算出本周（周一至周日）与下周（周一至周日）范围，分别调 list_lessons 拉取本周与下周课表，并调 get_month_report 查看本月整体进度。',
+        '2. 汇总本周总节数、总课时与收入（区分已上与待上），若「长期记忆」中有月目标或周目标则顺带对比差距。',
+        '3. 排查本周及过去几天已过结束时间但仍未勾选「已上」（done=false）的课程，逐条列出疑似漏勾的课，询问是否需要一键批量标记为已上。',
+        '4. 扫描下周排课密度，重点提醒课多、无缝衔接（0 分钟间隔）或时间冲突的日子，最后给出一句简明小结。'
+      ].join('\n')
+    }
+  ];
+
+  const MEM_CATS = ['habit', 'alias', 'pref'];
+  function normMemCat(c) {
+    const s = String(c || '').trim().toLowerCase();
+    if (s === 'alias' || s.includes('别') || s.includes('名') || s.includes('学生')) return 'alias';
+    if (s === 'pref' || s.includes('偏') || s.includes('风') || s.includes('语气') || s.includes('目标') || s.includes('备注')) return 'pref';
+    return MEM_CATS.includes(s) ? s : 'habit';
+  }
+  function ensureAgentMemories() {
+    if (!Array.isArray(settings.agentMemories)) settings.agentMemories = [];
+    const seen = new Set();
+    settings.agentMemories = settings.agentMemories
+      .filter(x => x && typeof x === 'object' && String(x.text || '').trim())
+      .map((x, i) => ({
+        id: String(x.id || ('mem_' + (x.createdAt || Date.now()) + '_' + i)),
+        category: normMemCat(x.category),
+        text: String(x.text).trim().slice(0, 180),
+        createdAt: Number(x.createdAt) || Date.now(),
+        updatedAt: Number(x.updatedAt) || Number(x.createdAt) || Date.now()
+      }))
+      .filter(x => {
+        if (seen.has(x.id)) return false;
+        seen.add(x.id);
+        return true;
+      })
+      .slice(0, MAX_AGENT_MEMORIES);
+    return settings.agentMemories;
+  }
+  function ensureAgentSkills() {
+    const raw = Array.isArray(settings.agentSkills) ? settings.agentSkills : [];
+    const byId = new Map();
+    raw.forEach(x => {
+      if (x && typeof x === 'object' && x.id) byId.set(String(x.id), x);
+    });
+    const out = [];
+    BUILTIN_AGENT_SKILLS.forEach(def => {
+      const saved = byId.get(def.id);
+      if (saved) {
+        const customized = Boolean(saved.customized);
+        out.push({
+          id: def.id,
+          name: customized && String(saved.name || '').trim() ? String(saved.name).trim().slice(0, 40) : def.name,
+          description: customized && String(saved.description || '').trim() ? String(saved.description).trim().slice(0, 200) : def.description,
+          steps: customized && String(saved.steps || '').trim() ? String(saved.steps).trim().slice(0, 2000) : def.steps,
+          enabled: saved.enabled !== false,
+          builtin: true,
+          customized,
+          updatedAt: Number(saved.updatedAt) || 0
+        });
+        byId.delete(def.id);
+      } else {
+        out.push({
+          id: def.id,
+          name: def.name,
+          description: def.description,
+          steps: def.steps,
+          enabled: true,
+          builtin: true,
+          customized: false,
+          updatedAt: 0
+        });
+      }
+    });
+    byId.forEach(saved => {
+      const name = String(saved.name || '').trim();
+      const steps = String(saved.steps || '').trim();
+      if (!name || !steps) return;
+      out.push({
+        id: String(saved.id),
+        name: name.slice(0, 40),
+        description: String(saved.description || '').trim().slice(0, 200) || `执行「${name}」时使用`,
+        steps: steps.slice(0, 2000),
+        enabled: saved.enabled !== false,
+        builtin: false,
+        customized: false,
+        updatedAt: Number(saved.updatedAt) || Date.now()
+      });
+    });
+    settings.agentSkills = out;
+    return settings.agentSkills;
+  }
 
   let settings = Object.assign({}, defaultSettings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
   function ensureAgentApis() {
@@ -135,6 +267,8 @@ window.DB = (function () {
     return settings.agentApis;
   }
   ensureAgentApis();
+  ensureAgentMemories();
+  ensureAgentSkills();
   if (!localStorage.getItem(SETTINGS_KEY)) {
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
   }
@@ -249,6 +383,141 @@ window.DB = (function () {
       if (settings.activeAgentApiId === id) settings.activeAgentApiId = 'default';
       saveSettings();
       return true;
+    },
+    getAgentMemories() {
+      return ensureAgentMemories();
+    },
+    saveAgentMemory(payload) {
+      const list = ensureAgentMemories();
+      const text = String((payload && payload.text) || '').trim().slice(0, 180);
+      if (!text) return null;
+      const category = normMemCat(payload && payload.category);
+      const nowTs = Date.now();
+      const normKey = s => String(s || '').replace(/[\s，。、；：！？,.!?;:'"“”‘’()（）\-—]/g, '').toLowerCase();
+      let entry = payload && payload.id ? list.find(x => x.id === String(payload.id)) : null;
+      if (!entry) {
+        const nk = normKey(text);
+        entry = list.find(x => normKey(x.text) === nk) || null;
+      }
+      if (entry) {
+        entry.category = category;
+        entry.text = text;
+        entry.updatedAt = nowTs;
+        saveSettings();
+        return { entry, isUpdate: true };
+      }
+      entry = {
+        id: 'mem_' + nowTs + '_' + Math.random().toString(36).slice(2, 5),
+        category,
+        text,
+        createdAt: nowTs,
+        updatedAt: nowTs
+      };
+      list.push(entry);
+      if (list.length > MAX_AGENT_MEMORIES) list.splice(0, list.length - MAX_AGENT_MEMORIES);
+      saveSettings();
+      return { entry, isUpdate: false };
+    },
+    deleteAgentMemory(idOrText) {
+      const list = ensureAgentMemories();
+      const key = String(idOrText || '').trim();
+      if (!key) return null;
+      let idx = list.findIndex(x => x.id === key);
+      if (idx === -1) idx = list.findIndex(x => x.text === key);
+      if (idx === -1) idx = list.findIndex(x => x.text.includes(key));
+      if (idx === -1) return null;
+      const removed = list.splice(idx, 1)[0];
+      saveSettings();
+      return removed;
+    },
+    getAgentSkills(onlyEnabled = false) {
+      const list = ensureAgentSkills();
+      return onlyEnabled ? list.filter(x => x.enabled) : list;
+    },
+    getAgentSkill(idOrName) {
+      const list = ensureAgentSkills();
+      const q = String(idOrName || '').trim();
+      if (!q) return null;
+      const ql = q.toLowerCase();
+      return list.find(x => x.id === q)
+        || list.find(x => x.name === q || x.name.toLowerCase() === ql)
+        || list.find(x => x.name.toLowerCase().includes(ql) || ql.includes(x.name.toLowerCase()))
+        || null;
+    },
+    saveAgentSkill(payload) {
+      const list = ensureAgentSkills();
+      const name = String((payload && payload.name) || '').trim().slice(0, 40);
+      const steps = String((payload && payload.steps) || '').trim().slice(0, 2000);
+      if (!name || !steps) return null;
+      const description = String((payload && payload.description) || '').trim().slice(0, 200) || `用户需要「${name}」时使用`;
+      const nowTs = Date.now();
+      let skill = payload && payload.id ? list.find(x => x.id === String(payload.id)) : null;
+      if (!skill) {
+        skill = list.find(x => x.name === name) || null;
+      }
+      if (skill) {
+        skill.name = name;
+        skill.description = description;
+        skill.steps = steps;
+        if (payload && typeof payload.enabled === 'boolean') skill.enabled = payload.enabled;
+        if (skill.builtin) skill.customized = true;
+        skill.updatedAt = nowTs;
+        saveSettings();
+        return { skill, isUpdate: true };
+      }
+      skill = {
+        id: 'sk_' + nowTs + '_' + Math.random().toString(36).slice(2, 5),
+        name,
+        description,
+        steps,
+        enabled: payload && typeof payload.enabled === 'boolean' ? payload.enabled : true,
+        builtin: false,
+        customized: false,
+        updatedAt: nowTs
+      };
+      list.push(skill);
+      saveSettings();
+      return { skill, isUpdate: false };
+    },
+    toggleAgentSkill(id, enabled) {
+      const list = ensureAgentSkills();
+      const skill = list.find(x => x.id === String(id));
+      if (!skill) return null;
+      skill.enabled = typeof enabled === 'boolean' ? enabled : !skill.enabled;
+      skill.updatedAt = Date.now();
+      saveSettings();
+      return skill;
+    },
+    resetAgentSkill(id) {
+      const def = BUILTIN_AGENT_SKILLS.find(x => x.id === String(id));
+      if (!def) return null;
+      const list = ensureAgentSkills();
+      const skill = list.find(x => x.id === def.id);
+      if (!skill) return null;
+      skill.name = def.name;
+      skill.description = def.description;
+      skill.steps = def.steps;
+      skill.enabled = true;
+      skill.customized = false;
+      skill.updatedAt = 0;
+      saveSettings();
+      return skill;
+    },
+    deleteAgentSkill(idOrName) {
+      const list = ensureAgentSkills();
+      const hit = api.getAgentSkill(idOrName);
+      if (!hit) return null;
+      if (hit.builtin) {
+        hit.enabled = false;
+        hit.updatedAt = Date.now();
+        saveSettings();
+        return { skill: hit, disabledBuiltin: true };
+      }
+      const idx = list.findIndex(x => x.id === hit.id);
+      if (idx === -1) return null;
+      list.splice(idx, 1);
+      saveSettings();
+      return { skill: hit, disabledBuiltin: false };
     },
     today: {
       label: `${nowDt.getFullYear()}年${nowDt.getMonth() + 1}月${nowDt.getDate()}日 ${WD_FULL[nowDt.getDay()]}`,
@@ -989,43 +1258,69 @@ window.DB = (function () {
 
   /* ---------- Agent 操作的快照式撤销：只回滚本次操作改动过的记录 ---------- */
   const UNDO_COLS = ['agencies', 'students', 'lessons', 'recharges'];
+  function diffById(beforeArr, afterArr) {
+    const out = [];
+    const bMap = new Map((beforeArr || []).map(x => [String(x.id), x]));
+    const aMap = new Map((afterArr || []).map(x => [String(x.id), x]));
+    aMap.forEach((v, id) => {
+      if (!bMap.has(id)) out.push({ id, type: 'added' });
+      else if (JSON.stringify(bMap.get(id)) !== JSON.stringify(v)) out.push({ id, type: 'modified', prev: bMap.get(id) });
+    });
+    bMap.forEach((v, id) => {
+      if (!aMap.has(id)) out.push({ id, type: 'removed', prev: v });
+    });
+    return out;
+  }
+  function applyDiffById(arr, changes) {
+    changes.forEach(ch => {
+      const idx = arr.findIndex(x => String(x.id) === ch.id);
+      if (ch.type === 'added') {
+        if (idx > -1) arr.splice(idx, 1);
+      } else if (ch.type === 'modified') {
+        const copy = JSON.parse(JSON.stringify(ch.prev));
+        if (idx > -1) arr[idx] = copy; else arr.push(copy);
+      } else if (idx === -1) {
+        arr.push(JSON.parse(JSON.stringify(ch.prev)));
+      }
+    });
+  }
   api.snapshotRaw = function () {
     const snap = {};
     UNDO_COLS.forEach(c => { snap[c] = JSON.parse(JSON.stringify(rawState[c] || [])); });
+    snap.__memories = JSON.parse(JSON.stringify(ensureAgentMemories()));
+    snap.__skills = JSON.parse(JSON.stringify(ensureAgentSkills()));
     return snap;
   };
 
   api.buildUndo = function (before) {
     if (!before) return null;
-    const changes = [];
+    const rawChanges = [];
     UNDO_COLS.forEach(c => {
-      const bMap = new Map((before[c] || []).map(x => [String(x.id), x]));
-      const aMap = new Map((rawState[c] || []).map(x => [String(x.id), x]));
-      aMap.forEach((v, id) => {
-        if (!bMap.has(id)) changes.push({ c, id, type: 'added' });
-        else if (JSON.stringify(bMap.get(id)) !== JSON.stringify(v)) changes.push({ c, id, type: 'modified', prev: bMap.get(id) });
-      });
-      bMap.forEach((v, id) => {
-        if (!aMap.has(id)) changes.push({ c, id, type: 'removed', prev: v });
-      });
+      diffById(before[c], rawState[c]).forEach(ch => rawChanges.push(Object.assign({ c }, ch)));
     });
-    if (!changes.length) return null;
+    const memChanges = before.__memories ? diffById(before.__memories, ensureAgentMemories()) : [];
+    const skillChanges = before.__skills ? diffById(before.__skills, ensureAgentSkills()) : [];
+    if (!rawChanges.length && !memChanges.length && !skillChanges.length) return null;
     return function undo() {
-      changes.forEach(ch => {
-        if (!Array.isArray(rawState[ch.c])) rawState[ch.c] = [];
-        const arr = rawState[ch.c];
-        const idx = arr.findIndex(x => String(x.id) === ch.id);
-        if (ch.type === 'added') {
-          if (idx > -1) arr.splice(idx, 1);
-        } else if (ch.type === 'modified') {
-          const copy = JSON.parse(JSON.stringify(ch.prev));
-          if (idx > -1) arr[idx] = copy; else arr.push(copy);
-        } else if (idx === -1) {
-          arr.push(JSON.parse(JSON.stringify(ch.prev)));
+      if (rawChanges.length) {
+        rawChanges.forEach(ch => {
+          if (!Array.isArray(rawState[ch.c])) rawState[ch.c] = [];
+          applyDiffById(rawState[ch.c], [ch]);
+        });
+        saveRawState();
+        rebuild();
+      }
+      if (memChanges.length || skillChanges.length) {
+        if (memChanges.length) {
+          applyDiffById(ensureAgentMemories(), memChanges);
+          ensureAgentMemories();
         }
-      });
-      saveRawState();
-      rebuild();
+        if (skillChanges.length) {
+          applyDiffById(ensureAgentSkills(), skillChanges);
+          ensureAgentSkills();
+        }
+        saveSettings();
+      }
     };
   };
 
@@ -1446,6 +1741,36 @@ window.DB = (function () {
         });
       }
     }
+    if (payload && payload.settings && typeof payload.settings === 'object') {
+      if (Array.isArray(payload.settings.agentMemories)) {
+        if (strategy === 'replace') {
+          settings.agentMemories = payload.settings.agentMemories;
+        } else {
+          const cur = ensureAgentMemories();
+          payload.settings.agentMemories.forEach(m => {
+            if (!m || !m.text) return;
+            const i = cur.findIndex(x => x.id === m.id || x.text === m.text);
+            if (i > -1) cur[i] = Object.assign({}, cur[i], m);
+            else cur.push(m);
+          });
+        }
+        ensureAgentMemories();
+      }
+      if (Array.isArray(payload.settings.agentSkills)) {
+        if (strategy === 'replace') {
+          settings.agentSkills = payload.settings.agentSkills;
+        } else {
+          const cur = ensureAgentSkills();
+          payload.settings.agentSkills.forEach(sk => {
+            if (!sk || !sk.id) return;
+            const i = cur.findIndex(x => x.id === sk.id);
+            if (i > -1) cur[i] = Object.assign({}, cur[i], sk);
+            else cur.push(sk);
+          });
+        }
+        ensureAgentSkills();
+      }
+    }
     settings.lastBackupAt = new Date().toLocaleString('zh-CN', { hour12: false }).slice(0, 16);
     saveSettings(true);
     saveRawState();
@@ -1525,6 +1850,8 @@ window.DB = (function () {
               if (!settings.yanluToken && keepYanluTok) settings.yanluToken = keepYanluTok;
               if (keepXdfLogged) settings.xdfLoggedIn = true;
               ensureAgentApis();
+              ensureAgentMemories();
+              ensureAgentSkills();
   if (!localStorage.getItem(SETTINGS_KEY)) {
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
   }

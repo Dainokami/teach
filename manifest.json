@@ -1,24 +1,24 @@
 {
   "repo": "Dainokami/teach",
-  "webCode": 31005,
-  "webVersion": "3.1.5",
-  "ref": "ota-31005",
+  "webCode": 32000,
+  "webVersion": "3.2.0",
+  "ref": "ota-32000",
   "minNativeCode": 34,
   "latestNativeCode": 35,
   "latestNativeVersion": "3.1.1",
   "apkUrl": "https://github.com/Dainokami/teach/releases/latest/download/teach-android.apk",
-  "updatedAt": "2026-12-18T09:11:40.742Z",
-  "notes": "用户消息新增一键复制按钮；修复更新说明单行截断不换行；首页接下来的课新增课间相隔时间色条（绿/黄/红）",
+  "updatedAt": "2026-12-18T09:25:51.217Z",
+  "notes": "新增 Agent 长期记忆（偏主动记录+可撤销）与技能系统（内置 4 个自动匹配技能 + 对话自建技能 + 设置页可视化管理）",
   "files": [
     {
       "path": "assets/agent.js",
-      "sha256": "391cc0ff592d1a7c906d6377b8069e6e1f2c44a1134ead86132c95284cc6d6f7",
-      "size": 102018
+      "sha256": "07e09784bd81d31e43f0aa70c96ae19b99ae10f2c60cb0f90ffd7dcced2da829",
+      "size": 122940
     },
     {
       "path": "assets/app.css",
-      "sha256": "c766a82e09d9018e13869ee4b1682f8d9761a4069c090289087b3ab4edee98ea",
-      "size": 82046
+      "sha256": "9afd5cbdb93951ec70fc3a0149fd554166f6b1a0bdcf805d6bef4780f1cecfa5",
+      "size": 85234
     },
     {
       "path": "assets/app.js",
@@ -27,8 +27,8 @@
     },
     {
       "path": "assets/data.js",
-      "sha256": "3340db51397c4c727d0e2fa0871886c2e543303bbed68602a163a75b84c6e7e1",
-      "size": 100086
+      "sha256": "3256af8a0eb26c72fd178e3efe2b65055679f4a5e5be9e8c41e63564e7eba69f",
+      "size": 114714
     },
     {
       "path": "assets/img/manuscript-banner-crop.jpg",
@@ -57,7 +57,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "8ba2ffc4b1105f6104aeccb76326a20d8c16dbb7ea4801e93e53d6088286de6a",
+      "sha256": "827b4414355831d4e421f360fbe4ca8efbf2ce3542f03dc5ff3349e7aaf34ec3",
       "size": 3210
     }
   ]

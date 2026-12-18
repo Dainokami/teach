@@ -16,7 +16,8 @@
   const LS_KEY = 'teach_agent_sessions_v1';
   const IDLE_MS = 10 * 60 * 1000;
   const MAX_SESSIONS = 30;
-  const MAX_ROUNDS = 8;
+  const MAX_ROUNDS = 10;
+  const MEM_CAT_LABEL = { habit: '习惯', alias: '别名', pref: '偏好' };
 
   const root = document.getElementById('agentView');
   const screenEl = document.querySelector('.device-screen');
@@ -36,6 +37,8 @@
     settingsOpen: false,
     settingsView: 'list',
     editingApiId: null,
+    editingMemoryId: null,
+    editingSkillId: null,
     testingApi: false,
     ota: { state: 'idle', version: '', notes: '', done: 0, total: 0, apkUrl: '', error: '' },
     lastActiveAt: 0,
@@ -281,7 +284,28 @@
       name: S_('学生或机构名'),
       month: S_('YYYY-MM'),
       date: S_('YYYY-MM-DD')
-    }, ['view'])
+    }, ['view']),
+
+    fnDef('get_skill', '读取某个技能（Skill）的完整执行步骤（SOP）。当用户的需求命中「可用技能」目录里的某个场景时，必须先调用此工具读出步骤再按步骤执行。', {
+      skill: S_('技能 ID 或技能名称')
+    }, ['skill']),
+    fnDef('save_memory', '保存或更新一条跨会话的长期记忆。用户明确说“记住…/以后都…”或纠正你的理解（如外号别名、作息忌讳、默认时长、沟通语气、月目标）时主动调用；临时一次性安排不要存。', {
+      text: S_('简洁明确的一句话记忆内容（100字以内）'),
+      category: S_('habit=作息与排课习惯 alias=学生/机构别名与背景 pref=沟通风格/目标/备注', { enum: ['habit', 'alias', 'pref'] }),
+      id: S_('更新已有记忆时传原记忆 ID（如 mem_xxx），新增留空')
+    }, ['text']),
+    fnDef('delete_memory', '删除一条已过时或用户要求忘掉的长期记忆。', {
+      id_or_keyword: S_('记忆 ID（优先）或记忆里的关键词')
+    }, ['id_or_keyword']),
+    fnDef('save_skill', '新增或更新一个技能（Skill / 标准多步工作流 SOP）。当用户说“以后我说 XX，你就按这几步做…”或要修改已有技能流程时调用。', {
+      name: S_('简短技能名称（如：周末复盘）'),
+      description: S_('一句话触发条件：说明什么场景自动匹配此技能'),
+      steps: S_('详细的执行步骤与输出要求（写清调用哪些工具、如何整理结果）'),
+      id: S_('修改已有技能时传原技能 ID（如 sk_xxx），新建留空')
+    }, ['name', 'description', 'steps']),
+    fnDef('delete_skill', '删除自定义技能，或停用某个内置技能。', {
+      skill: S_('技能 ID 或名称')
+    }, ['skill'])
   ];
 
   const TOOL_LABEL = {
@@ -290,7 +314,8 @@
     add_lesson: '排课', update_lesson: '修改课程', delete_lessons: '删除课程', mark_lessons: '批量标记',
     add_student: '新增学生', update_student: '修改学生', delete_student: '删除学生', add_recharge: '预付充值',
     set_remaining_hours: '校准课时', save_agency: '保存机构', build_statement: '生成对账单', yanlu_withdraw: '核对研鹿余额',
-    xdf_reconcile: '抓取新东方排课', open_view: '打开页面'
+    xdf_reconcile: '抓取新东方排课', open_view: '打开页面',
+    get_skill: '读取技能步骤', save_memory: '记录长期记忆', delete_memory: '删除记忆', save_skill: '保存技能', delete_skill: '删除技能'
   };
 
   /* ---------------------------------------------------------------------- */
@@ -450,6 +475,15 @@
           active_students: ag.active_students, month_receivable: ag.month_receivable, note: ag.commission_note || undefined
         }))
       };
+    },
+
+    get_skill(a) {
+      const sk = DB.getAgentSkill ? DB.getAgentSkill(a.skill) : null;
+      if (!sk || !sk.enabled) {
+        const avail = DB.getAgentSkills ? DB.getAgentSkills(true).map(s => ({ id: s.id, name: s.name })) : [];
+        return { ok: false, error: sk ? `技能「${sk.name}」当前已停用` : `未找到技能「${a.skill || ''}」`, available: avail };
+      }
+      return { ok: true, id: sk.id, name: sk.name, description: sk.description, steps: sk.steps };
     }
   };
 
@@ -748,6 +782,61 @@
         result: { ok: true, created: !ag, agency: { name: ag2.name, default_rate: `¥${ag2.rate}/${ag2.minutes}分钟`, settle: ag2.settle }, students_synced: res.syncedCount },
         card: { title: `${ag ? '已修改' : '已新增'}机构 · ${ag2.name}`, lines: [`¥${ag2.rate}/${ag2.minutes}分钟 · ${ag2.settle}${res.syncedCount ? ` · 同步 ${res.syncedCount} 位学生` : ''}`] }
       };
+    },
+
+    save_memory(a) {
+      const text = String(a.text || '').trim();
+      if (!text) return fail('记忆内容不能为空');
+      if (!DB.saveAgentMemory) return fail('当前版本不支持长期记忆');
+      const res = DB.saveAgentMemory({ id: a.id || null, category: a.category || 'habit', text });
+      if (!res) return fail('保存记忆失败');
+      const catLabel = MEM_CAT_LABEL[res.entry.category] || '习惯';
+      return {
+        ok: true,
+        result: { ok: true, id: res.entry.id, updated: res.isUpdate, category: res.entry.category, text: res.entry.text },
+        card: { title: `${res.isUpdate ? '已更新记忆' : '已记住'} · ${catLabel}`, lines: [res.entry.text] }
+      };
+    },
+
+    delete_memory(a) {
+      const key = String(a.id_or_keyword || '').trim();
+      if (!key) return fail('请提供要删除的记忆 ID 或关键词');
+      if (!DB.deleteAgentMemory) return fail('当前版本不支持长期记忆');
+      const removed = DB.deleteAgentMemory(key);
+      if (!removed) return fail(`未找到匹配「${key}」的记忆`);
+      return {
+        ok: true,
+        result: { ok: true, deleted_id: removed.id, text: removed.text },
+        card: { title: '已删除记忆', lines: [removed.text] }
+      };
+    },
+
+    save_skill(a) {
+      const name = String(a.name || '').trim();
+      const desc = String(a.description || '').trim();
+      const steps = String(a.steps || '').trim();
+      if (!name || !steps) return fail('请提供技能名称和具体执行步骤');
+      if (!DB.saveAgentSkill) return fail('当前版本不支持技能保存');
+      const res = DB.saveAgentSkill({ id: a.id || null, name, description: desc, steps, enabled: true });
+      if (!res) return fail('保存技能失败');
+      return {
+        ok: true,
+        result: { ok: true, id: res.skill.id, updated: res.isUpdate, name: res.skill.name, description: res.skill.description },
+        card: { title: `${res.isUpdate ? '已更新技能' : '已学会新技能'} · ${res.skill.name}`, lines: [res.skill.description] }
+      };
+    },
+
+    delete_skill(a) {
+      const key = String(a.skill || '').trim();
+      if (!key) return fail('请提供技能 ID 或名称');
+      if (!DB.deleteAgentSkill) return fail('当前版本不支持删除技能');
+      const res = DB.deleteAgentSkill(key);
+      if (!res) return fail(`未找到技能「${key}」`);
+      return {
+        ok: true,
+        result: { ok: true, id: res.skill.id, name: res.skill.name, disabled_builtin: res.disabledBuiltin },
+        card: { title: `${res.disabledBuiltin ? '已停用内置技能' : '已删除技能'} · ${res.skill.name}`, lines: [res.skill.description] }
+      };
     }
   };
 
@@ -925,6 +1014,14 @@
     const active = DB.students.filter(s => s.status === 'active')
       .map(s => `${s.name}(${s.isPrepaid ? `预付余${fmtH(s.prepaidRemainingHours)}h` : s.agency}${s.subject && s.subject !== '未填课程' ? '·' + s.subject : ''})`);
     const inactive = DB.students.filter(s => s.status !== 'active').map(s => s.name);
+    const memories = DB.getAgentMemories ? DB.getAgentMemories() : [];
+    const skills = DB.getAgentSkills ? DB.getAgentSkills(true) : [];
+    const memLines = memories.length
+      ? memories.map(m => `- [${m.id}] (${MEM_CAT_LABEL[m.category] || '习惯'}) ${m.text}`)
+      : ['（暂无；遇到用户长期作息习惯、学生外号/别名、沟通偏好或目标时可主动调用 save_memory 记下）'];
+    const skillLines = skills.length
+      ? skills.map(sk => `- [${sk.id}] ${sk.name}：${sk.description}`)
+      : ['（当前没有已启用的技能）'];
     return [
       '你是「副业课程管理」App 里的助手，用户是一位一对一辅导老师。你通过工具查询和修改他的本地排课与账本。',
       '',
@@ -941,12 +1038,20 @@
       '5. 研鹿提现调用 yanlu_withdraw（App 会显示确认卡片，用户点一下才真正提现）；新东方课时核对调用 xdf_reconcile（自动抓取并在对话显示核对结果卡片，默认同周期 21–20 日）。',
       '6. 生成对账单或上课明细后，不要在回复里重复全文，App 已显示带复制按钮的卡片。',
       '7. 数据必须来自工具结果，不要编造。如果用户说“撤销”某条修改，告诉他点那张卡片右上角的 ✕ 即可。',
-      '8. 回复用中文，简短直接，一般 1–3 句话。不要用表格和标题，需要列举时用简短的短横线列表。',
+      '8. 回复用中文，简短直接，一般 1–3 句话（执行多步技能或生成微信文案时按技能要求输出）。不要用表格和标题，需要列举时用简短的短横线列表。',
+      '9. 长期记忆（主动维护）：当用户明确要求「记住…/以后都…」，或在纠错、闲聊中透露了长期有效的作息忌讳、学生外号/别名、排课习惯、沟通语气或月目标时，直接调用 save_memory 记下（每次都会弹带 ✕ 的小卡片，用户不想要随时可点 ✕ 撤销）；临时一次性安排不要存。旧记忆过时或冲突时用 save_memory(id) 更新或 delete_memory 删除。',
+      '10. 技能自动匹配（Skill）：下方「可用技能」仅列出目录以省 Token。只要用户的意图命中某个技能的触发条件，先调用 get_skill 读取完整步骤，再严格按步骤执行；如果用户教你一套新的固定流程（「以后我说…你就…」），直接调用 save_skill 保存为新技能。',
       '',
       '# 名册快照',
       `在学：${active.join('、') || '无'}`,
       inactive.length ? `未学：${inactive.join('、')}` : '',
-      `机构：${DB.agencies.map(a => a.name).join('、')}；另有“自己开发”表示自己的学生`
+      `机构：${DB.agencies.map(a => a.name).join('、')}；另有“自己开发”表示自己的学生`,
+      '',
+      '# 长期记忆',
+      ...memLines,
+      '',
+      '# 可用技能（命中场景先调 get_skill 读步骤）',
+      ...skillLines
     ].filter(x => x !== null).join('\n');
   }
 
@@ -1416,7 +1521,9 @@
 
   const CHIPS = [
     { label: '排一节课', fill: '帮我排课：' },
+    { label: '找空档排课', send: '帮我看看未来几天什么时候有空档可以排课' },
     { label: '本周课表', send: '这周还有哪些课？' },
+    { label: '每周复盘', send: '帮我做一下本周复盘' },
     { label: '本月收入', send: '这个月收入情况怎么样？' },
     { label: '谁还没给钱', send: '现在还有哪些课没收到钱？' },
     { label: '新东方核对', send: '帮我核对新东方这个周期的课时' },
@@ -1490,7 +1597,7 @@
         <div class="ag-ota-row">
           <div class="ag-api-main">
             <div class="ag-api-top">
-              <b>当前版本 v${esc(info.webVersion || '3.1.5')}</b>
+              <b>当前版本 v${esc(info.webVersion || '3.2.0')}</b>
               ${info.isOtaActive ? '<em class="ag-tag">热更新</em>' : ''}
             </div>
             <small>${sub}</small>
@@ -1503,6 +1610,129 @@
   function settingsHTML() {
     const apis = DB.getAgentApis ? DB.getAgentApis() : [getActiveApi()];
     const active = getActiveApi();
+    const memories = DB.getAgentMemories ? DB.getAgentMemories() : [];
+    const skills = DB.getAgentSkills ? DB.getAgentSkills(false) : [];
+
+    if (ST.settingsView === 'memories') {
+      return `
+        <div class="ag-modal-grab"></div>
+        <div class="ag-modal-head">
+          <button type="button" class="ag-modal-back" data-ag-set-home>‹ 返回</button>
+          <b>长期记忆 (${memories.length})</b>
+          <button type="button" class="ag-modal-x" data-ag-settings-close aria-label="关闭">✕</button>
+        </div>
+        <p class="ag-set-tip">对话中提到作息忌讳、学生别名或沟通偏好时，Agent 会自动记住并弹出可撤销卡片；也可以在这里手动管理。</p>
+        ${memories.length ? `<div class="ag-mem-list">
+          ${memories.slice().reverse().map(m => `
+            <div class="ag-mem-card">
+              <div class="ag-mem-main">
+                <div><em class="ag-tag cat-${esc(m.category)}">${esc(MEM_CAT_LABEL[m.category] || '习惯')}</em></div>
+                <div class="ag-mem-text">${esc(m.text)}</div>
+              </div>
+              <div class="ag-mem-acts">
+                <button type="button" class="ag-api-edit" data-ag-mem-edit="${esc(m.id)}">编辑</button>
+                <button type="button" class="ag-mem-del" data-ag-mem-del="${esc(m.id)}" aria-label="删除记忆">✕</button>
+              </div>
+            </div>`).join('')}
+        </div>` : '<div class="ag-empty" style="text-align:center;padding:24px 0 28px">还没有长期记忆，直接跟 Agent 说「记住…」或点击下方新增</div>'}
+        <div class="ag-modal-actions">
+          <button type="button" class="ag-btn-dark" data-ag-mem-add>＋ 新增记忆</button>
+        </div>`;
+    }
+
+    if (ST.settingsView === 'memory_form') {
+      const item = ST.editingMemoryId ? memories.find(x => x.id === ST.editingMemoryId) : null;
+      const editing = Boolean(item);
+      const curCat = item ? item.category : 'habit';
+      return `
+        <div class="ag-modal-grab"></div>
+        <div class="ag-modal-head">
+          <button type="button" class="ag-modal-back" data-ag-set-view="memories">‹ 返回</button>
+          <b>${editing ? '编辑记忆' : '新增记忆'}</b>
+          <button type="button" class="ag-modal-x" data-ag-settings-close aria-label="关闭">✕</button>
+        </div>
+        <form id="agMemForm" class="ag-api-form" autocomplete="off">
+          <input type="hidden" name="id" value="${esc(item ? item.id : '')}">
+          <input type="hidden" name="category" id="agMemCatInput" value="${esc(curCat)}">
+          <div class="ag-field">
+            <label>分类</label>
+            <div class="ag-seg-cats">
+              <button type="button" class="${curCat === 'habit' ? 'on' : ''}" data-ag-mem-cat="habit">作息/习惯</button>
+              <button type="button" class="${curCat === 'alias' ? 'on' : ''}" data-ag-mem-cat="alias">别名/学生</button>
+              <button type="button" class="${curCat === 'pref' ? 'on' : ''}" data-ag-mem-cat="pref">偏好/目标</button>
+            </div>
+          </div>
+          <div class="ag-field">
+            <label>记忆内容 *</label>
+            <textarea name="text" rows="3" maxlength="180" placeholder="例如：上午 10 点前不排课 / 老张指张同学 / 给家长发微信简洁一点，不用感叹号" required>${esc(item ? item.text : '')}</textarea>
+          </div>
+          <button type="submit" class="ag-btn-dark">${editing ? '保存修改' : '保存记忆'}</button>
+          ${editing ? `<button type="button" class="ag-btn-danger" data-ag-mem-del="${esc(item.id)}" data-ag-mem-back="1">删除此记忆</button>` : ''}
+        </form>`;
+    }
+
+    if (ST.settingsView === 'skills') {
+      const enabledCount = skills.filter(s => s.enabled).length;
+      return `
+        <div class="ag-modal-grab"></div>
+        <div class="ag-modal-head">
+          <button type="button" class="ag-modal-back" data-ag-set-home>‹ 返回</button>
+          <b>技能管理 (${enabledCount}/${skills.length})</b>
+          <button type="button" class="ag-modal-x" data-ag-settings-close aria-label="关闭">✕</button>
+        </div>
+        <p class="ag-set-tip">平时只传目录省 Token，对话命中触发条件时自动读取完整步骤执行。也可以直接对 Agent 说「以后我说 XX，你就按这几步做…」。</p>
+        <div class="ag-sk-list">
+          ${skills.map(sk => `
+            <div class="ag-sk-card ${sk.enabled ? '' : 'off'}">
+              <div class="ag-sk-top">
+                <div class="ag-sk-title">
+                  <b>${esc(sk.name)}</b>
+                  <em class="ag-tag ${sk.builtin ? 'builtin' : 'custom'}">${sk.builtin ? (sk.customized ? '内置·已改' : '内置') : '自定义'}</em>
+                </div>
+                <button type="button" class="ag-switch ${sk.enabled ? 'on' : ''}" data-ag-sk-toggle="${esc(sk.id)}" aria-label="${sk.enabled ? '停用' : '启用'}"></button>
+              </div>
+              <div class="ag-sk-desc">${esc(sk.description)}</div>
+              <div class="ag-sk-foot">
+                <small>${sk.enabled ? '对话自动匹配触发' : '已停用'}</small>
+                <button type="button" class="ag-api-edit" data-ag-sk-edit="${esc(sk.id)}">查看 / 编辑</button>
+              </div>
+            </div>`).join('')}
+        </div>
+        <div class="ag-modal-actions">
+          <button type="button" class="ag-btn-dark" data-ag-sk-add>＋ 新建技能</button>
+        </div>`;
+    }
+
+    if (ST.settingsView === 'skill_form') {
+      const item = ST.editingSkillId ? skills.find(x => x.id === ST.editingSkillId) : null;
+      const editing = Boolean(item);
+      return `
+        <div class="ag-modal-grab"></div>
+        <div class="ag-modal-head">
+          <button type="button" class="ag-modal-back" data-ag-set-view="skills">‹ 返回</button>
+          <b>${editing ? '编辑技能' : '新建技能'}</b>
+          <button type="button" class="ag-modal-x" data-ag-settings-close aria-label="关闭">✕</button>
+        </div>
+        <form id="agSkillForm" class="ag-api-form" autocomplete="off">
+          <input type="hidden" name="id" value="${esc(item ? item.id : '')}">
+          <div class="ag-field">
+            <label>技能名称 *</label>
+            <input name="name" maxlength="40" value="${esc(item ? item.name : '')}" placeholder="如：周末总结 / 新学员建档" required>
+          </div>
+          <div class="ag-field">
+            <label>何时自动触发（触发条件）*</label>
+            <input name="description" maxlength="200" value="${esc(item ? item.description : '')}" placeholder="如：用户说做周末总结或盘点本周收入时使用" required>
+          </div>
+          <div class="ag-field">
+            <label>执行步骤与输出要求（SOP）*</label>
+            <textarea name="steps" rows="6" maxlength="2000" placeholder="写明依次查什么数据、注意什么规则、按什么格式回复…" required>${esc(item ? item.steps : '')}</textarea>
+          </div>
+          <button type="submit" class="ag-btn-dark">${editing ? '保存修改' : '保存并启用'}</button>
+          ${editing && item.builtin && item.customized ? `<button type="button" class="ag-btn-soft" data-ag-sk-reset="${esc(item.id)}">恢复内置默认</button>` : ''}
+          ${editing && !item.builtin ? `<button type="button" class="ag-btn-danger" data-ag-sk-del="${esc(item.id)}">删除此技能</button>` : ''}
+        </form>`;
+    }
+
     if (ST.settingsView === 'form') {
       const item = ST.editingApiId ? apis.find(x => x.id === ST.editingApiId) : null;
       const editing = Boolean(item);
@@ -1536,12 +1766,37 @@
         </form>`;
     }
 
+    const enabledSkills = skills.filter(s => s.enabled).length;
     return `
       <div class="ag-modal-grab"></div>
       <div class="ag-modal-head">
         <span></span>
         <b>Agent 设置</b>
         <button type="button" class="ag-modal-x" data-ag-settings-close aria-label="关闭">✕</button>
+      </div>
+      <div class="ag-set-sec">
+        <div class="ag-set-sec-head">
+          <span>记忆与技能</span>
+          <small>自动生效 · 随周备份本地保存</small>
+        </div>
+        <div class="ag-nav-list">
+          <button type="button" class="ag-nav-row" data-ag-set-view="memories">
+            <span class="ag-nav-ico" aria-hidden="true">🧠</span>
+            <div class="ag-api-main">
+              <div class="ag-api-top"><b>长期记忆</b><em class="ag-tag">${memories.length} 条</em></div>
+              <small>作息忌讳、学生别名、语气偏好（对话主动积累）</small>
+            </div>
+            <span class="ag-nav-arr">›</span>
+          </button>
+          <button type="button" class="ag-nav-row" data-ag-set-view="skills">
+            <span class="ag-nav-ico" aria-hidden="true">⚡</span>
+            <div class="ag-api-main">
+              <div class="ag-api-top"><b>技能（Skills）</b><em class="ag-tag">${enabledSkills}/${skills.length} 启用</em></div>
+              <small>按场景自动匹配多步工作流，支持对话自建</small>
+            </div>
+            <span class="ag-nav-arr">›</span>
+          </button>
+        </div>
       </div>
       <div class="ag-set-sec">
         <div class="ag-set-sec-head">
@@ -1613,12 +1868,49 @@
         APP.toast(id ? `已保存「${saved.name}」` : `已新增并启用「${saved.name}」`);
       });
     }
+    const memForm = $('#agMemForm', panel);
+    if (memForm) {
+      memForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const fd = new FormData(memForm);
+        const id = String(fd.get('id') || '').trim();
+        const category = String(fd.get('category') || 'habit').trim();
+        const text = String(fd.get('text') || '').trim();
+        if (!text) { APP.toast('请填写记忆内容'); return; }
+        DB.saveAgentMemory({ id: id || null, category, text });
+        ST.settingsView = 'memories';
+        ST.editingMemoryId = null;
+        renderSettings();
+        APP.playSound('stamp');
+        APP.toast(id ? '已更新记忆' : '已保存记忆');
+      });
+    }
+    const skForm = $('#agSkillForm', panel);
+    if (skForm) {
+      skForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const fd = new FormData(skForm);
+        const id = String(fd.get('id') || '').trim();
+        const name = String(fd.get('name') || '').trim();
+        const description = String(fd.get('description') || '').trim();
+        const steps = String(fd.get('steps') || '').trim();
+        if (!name || !description || !steps) { APP.toast('请完整填写名称、触发条件与步骤'); return; }
+        const res = DB.saveAgentSkill({ id: id || null, name, description, steps, enabled: true });
+        ST.settingsView = 'skills';
+        ST.editingSkillId = null;
+        renderSettings();
+        APP.playSound('stamp');
+        APP.toast(id ? `已更新技能「${res.skill.name}」` : `已新增技能「${res.skill.name}」`);
+      });
+    }
   }
 
   function openSettings(view = 'list', editId = null) {
     ST.settingsOpen = true;
     ST.settingsView = view;
-    ST.editingApiId = editId;
+    ST.editingApiId = view === 'form' ? editId : null;
+    ST.editingMemoryId = view === 'memory_form' ? editId : null;
+    ST.editingSkillId = view === 'skill_form' ? editId : null;
     ST.drawer = false;
     renderDrawer();
     renderSettings();
@@ -1628,6 +1920,8 @@
     ST.settingsOpen = false;
     ST.settingsView = 'list';
     ST.editingApiId = null;
+    ST.editingMemoryId = null;
+    ST.editingSkillId = null;
     renderSettings();
   }
 
@@ -1767,7 +2061,79 @@
     if (t.closest('[data-ag-new]')) { goHome(); setTimeout(() => $('#agInput', root)?.focus(), 60); return; }
     if (t.closest('[data-ag-settings]')) { openSettings('list', null); return; }
     if (t.closest('[data-ag-settings-close]')) { closeSettings(); return; }
-    if (t.closest('[data-ag-api-back]')) { ST.settingsView = 'list'; ST.editingApiId = null; renderSettings(); return; }
+    if (t.closest('[data-ag-set-home]') || t.closest('[data-ag-api-back]')) {
+      ST.settingsView = 'list';
+      ST.editingApiId = null;
+      ST.editingMemoryId = null;
+      ST.editingSkillId = null;
+      renderSettings();
+      return;
+    }
+    const setViewBtn = t.closest('[data-ag-set-view]');
+    if (setViewBtn) {
+      ST.settingsView = setViewBtn.dataset.agSetView || 'list';
+      ST.editingApiId = null;
+      ST.editingMemoryId = null;
+      ST.editingSkillId = null;
+      renderSettings();
+      return;
+    }
+    if (t.closest('[data-ag-mem-add]')) { ST.settingsView = 'memory_form'; ST.editingMemoryId = null; renderSettings(); return; }
+    const memEdit = t.closest('[data-ag-mem-edit]');
+    if (memEdit) { ST.settingsView = 'memory_form'; ST.editingMemoryId = memEdit.dataset.agMemEdit; renderSettings(); return; }
+    const memCat = t.closest('[data-ag-mem-cat]');
+    if (memCat) {
+      const cat = memCat.dataset.agMemCat;
+      const inp = $('#agMemCatInput', root);
+      if (inp) inp.value = cat;
+      root.querySelectorAll('[data-ag-mem-cat]').forEach(b => b.classList.toggle('on', b.dataset.agMemCat === cat));
+      return;
+    }
+    const memDel = t.closest('[data-ag-mem-del]');
+    if (memDel) {
+      if (DB.deleteAgentMemory && DB.deleteAgentMemory(memDel.dataset.agMemDel)) {
+        if (memDel.dataset.agMemBack) { ST.settingsView = 'memories'; ST.editingMemoryId = null; }
+        renderSettings();
+        APP.playSound('page');
+        APP.toast('已删除这条记忆');
+      }
+      return;
+    }
+    if (t.closest('[data-ag-sk-add]')) { ST.settingsView = 'skill_form'; ST.editingSkillId = null; renderSettings(); return; }
+    const skEdit = t.closest('[data-ag-sk-edit]');
+    if (skEdit) { ST.settingsView = 'skill_form'; ST.editingSkillId = skEdit.dataset.agSkEdit; renderSettings(); return; }
+    const skToggle = t.closest('[data-ag-sk-toggle]');
+    if (skToggle) {
+      const sk = DB.toggleAgentSkill ? DB.toggleAgentSkill(skToggle.dataset.agSkToggle) : null;
+      if (sk) {
+        renderSettings();
+        APP.playSound('page');
+        APP.toast(sk.enabled ? `已启用「${sk.name}」` : `已停用「${sk.name}」`);
+      }
+      return;
+    }
+    const skReset = t.closest('[data-ag-sk-reset]');
+    if (skReset) {
+      const sk = DB.resetAgentSkill ? DB.resetAgentSkill(skReset.dataset.agSkReset) : null;
+      if (sk) {
+        renderSettings();
+        APP.playSound('stamp');
+        APP.toast(`已恢复「${sk.name}」为内置默认`);
+      }
+      return;
+    }
+    const skDel = t.closest('[data-ag-sk-del]');
+    if (skDel) {
+      const res = DB.deleteAgentSkill ? DB.deleteAgentSkill(skDel.dataset.agSkDel) : null;
+      if (res) {
+        ST.settingsView = 'skills';
+        ST.editingSkillId = null;
+        renderSettings();
+        APP.playSound('page');
+        APP.toast(`已删除技能「${res.skill.name}」`);
+      }
+      return;
+    }
     if (t.closest('[data-ag-api-add]')) { ST.settingsView = 'form'; ST.editingApiId = null; renderSettings(); return; }
 
     const apiEdit = t.closest('[data-ag-api-edit]');
@@ -2059,9 +2425,19 @@
   const origBack = window.__onAndroidBack;
   window.__onAndroidBack = function () {
     if (ST.mode === 'agent' && ST.settingsOpen) {
-      if (ST.settingsView === 'form') {
+      if (ST.settingsView === 'memory_form') {
+        ST.settingsView = 'memories';
+        ST.editingMemoryId = null;
+        renderSettings();
+      } else if (ST.settingsView === 'skill_form') {
+        ST.settingsView = 'skills';
+        ST.editingSkillId = null;
+        renderSettings();
+      } else if (ST.settingsView !== 'list') {
         ST.settingsView = 'list';
         ST.editingApiId = null;
+        ST.editingMemoryId = null;
+        ST.editingSkillId = null;
         renderSettings();
       } else {
         closeSettings();

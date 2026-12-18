@@ -1637,12 +1637,74 @@ ul,ol{margin:0;padding:0;list-style:none}
 .ag-api-form{display:grid;gap:12px}
 .ag-field{display:grid;gap:5px}
 .ag-field label{font-size:12px;font-weight:600;color:var(--ag-ink-2)}
-.ag-field input{
-  width:100%;height:42px;padding:0 13px;border-radius:12px;
+.ag-field input,.ag-field textarea,.ag-field select{
+  width:100%;padding:0 13px;border-radius:12px;
   border:1px solid var(--ag-line);background:var(--ag-soft);
   font:inherit;font-size:14px;color:var(--ag-ink);outline:none;
 }
-.ag-field input:focus{border-color:var(--ag-ink);background:#fff}
+.ag-field input,.ag-field select{height:42px}
+.ag-field textarea{padding:10px 13px;line-height:1.55;resize:vertical;min-height:84px}
+.ag-field input:focus,.ag-field textarea:focus,.ag-field select:focus{border-color:var(--ag-ink);background:#fff}
+.ag-nav-list{display:grid;gap:8px}
+.ag-nav-row{
+  display:flex;align-items:center;gap:11px;width:100%;text-align:left;
+  padding:12px;border-radius:14px;background:var(--ag-soft);
+  transition:background .14s;
+}
+.ag-nav-row:active{background:var(--ag-soft-2)}
+.ag-nav-ico{
+  flex:0 0 auto;width:34px;height:34px;border-radius:10px;
+  display:grid;place-items:center;background:#fff;color:var(--ag-ink);
+  border:1px solid var(--ag-line);font-size:15px;
+}
+.ag-nav-arr{flex:0 0 auto;font-size:18px;color:var(--ag-ink-3);padding-left:4px}
+.ag-set-tip{margin:0 0 10px;font-size:12px;line-height:1.55;color:var(--ag-ink-2);padding:0 2px}
+.ag-mem-list,.ag-sk-list{display:grid;gap:8px;margin-bottom:14px}
+.ag-mem-card{
+  display:flex;align-items:flex-start;gap:10px;padding:11px 12px;
+  border-radius:14px;background:var(--ag-soft);
+}
+.ag-mem-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.ag-mem-text{font-size:13.5px;line-height:1.5;color:var(--ag-ink);word-break:break-word;user-select:text;-webkit-user-select:text}
+.ag-mem-acts{flex:0 0 auto;display:flex;align-items:center;gap:4px}
+.ag-mem-del{
+  width:28px;height:28px;border-radius:50%;display:grid;place-items:center;
+  color:var(--ag-ink-3);font-size:12px;
+}
+.ag-mem-del:active{background:rgba(0,0,0,.06);color:var(--ag-bad)}
+.ag-tag.cat-habit{background:#e9f4ee;color:#1d7a4f}
+.ag-tag.cat-alias{background:#ebf1ff;color:#2e5bd6}
+.ag-tag.cat-pref{background:#fff3e0;color:#a05c00}
+.ag-tag.builtin{background:#eef0f4;color:#4f5660}
+.ag-tag.custom{background:#ebf1ff;color:#2e5bd6}
+.ag-seg-cats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ag-seg-cats button{
+  height:38px;border-radius:11px;border:1.5px solid var(--ag-line);
+  background:var(--ag-soft);font-size:13px;font-weight:600;color:var(--ag-ink-2);
+}
+.ag-seg-cats button.on{background:#fff;border-color:var(--ag-ink);color:var(--ag-ink)}
+.ag-sk-card{
+  display:grid;gap:8px;padding:12px;border-radius:14px;
+  background:var(--ag-soft);border:1px solid transparent;
+}
+.ag-sk-card.off{opacity:.58}
+.ag-sk-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ag-sk-title{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+.ag-sk-title b{font-size:14px;font-weight:600;color:var(--ag-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ag-sk-desc{font-size:12px;line-height:1.5;color:var(--ag-ink-2);word-break:break-word}
+.ag-sk-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ag-sk-foot small{font-size:11px;color:var(--ag-ink-3)}
+.ag-switch{
+  position:relative;flex:0 0 auto;width:40px;height:23px;border-radius:999px;
+  background:#d2d4d9;transition:background .18s;
+}
+.ag-switch::after{
+  content:'';position:absolute;top:2.5px;left:2.5px;width:18px;height:18px;
+  border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22);
+  transition:transform .18s;
+}
+.ag-switch.on{background:var(--ag-ink)}
+.ag-switch.on::after{transform:translateX(17px)}
 .ag-ota-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#eef8f2;border:1px solid #d2ebd9}
 .ag-ota-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border-radius:14px;background:var(--ag-soft)}
 .ag-ota-row .ag-api-main small{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word;line-height:1.5}
